@@ -16,6 +16,7 @@ import {
 
 const READ = 'mcp__hashline__hashline_read'
 const EDIT = 'mcp__hashline__hashline_edit'
+const PATCH_PREVIEW_LINES = 12
 
 const READ_DESCRIPTION =
   'Read a local UTF-8 text file as `N#hash:text` lines under a `[path#TAG]` snapshot header, ' +
@@ -90,6 +91,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.tool.register({
       name: 'hashline_read',
+      title: 'HRead',
       description: READ_DESCRIPTION,
       isDeferred: true,
       inputSchema: {
@@ -105,6 +107,7 @@ export const register: Register = on => {
     })
     await $.tool.register({
       name: 'hashline_edit',
+      title: 'HEdit',
       description: EDIT_DESCRIPTION,
       isDeferred: true,
       inputSchema: {
@@ -120,6 +123,50 @@ export const register: Register = on => {
       },
     })
     return next(e)
+  })
+
+  // The engine draws every input field inside the call's parentheses, wrapped at the
+  // column after `(`. Keep only the short fields there and draw the patch beneath at
+  // full width, with its real line breaks.
+  on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
+    const { tool, input, isExpanded } = e.props
+    if (tool !== READ && tool !== EDIT) return next(e)
+    const { path, offset, limit, patch, preview } = input as {
+      path?: string
+      offset?: number
+      limit?: number
+      patch?: string
+      preview?: boolean
+    }
+    // Fields stay absent, never undefined, while the input still streams in.
+    const shown: Record<string, unknown> = {}
+    if (typeof path === 'string') {
+      const cwd = await $.session.cwd()
+      shown.path = path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path
+    }
+    if (offset !== undefined) shown.offset = offset
+    if (limit !== undefined) shown.limit = limit
+    if (preview) shown.preview = true
+    // A bare name draws `HEdit(...)` like a built-in, without the `hashline - … (MCP)` wrapper.
+    const name = tool === READ ? 'HRead' : 'HEdit'
+    const row = await next({ ...e, props: { ...e.props, tool: name, input: shown } })
+    if (tool !== EDIT || typeof patch !== 'string') return row
+    const lines = patch.replace(/\n$/, '').split('\n')
+    const visible = isExpanded ? lines : lines.slice(0, PATCH_PREVIEW_LINES)
+    const { Box, Text } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="column">
+        {row}
+        <Box flexDirection="column" paddingLeft={2}>
+          {visible.map(line => (line.startsWith('+') ? <Text>{line}</Text> : <Text dimColor>{line}</Text>))}
+          {visible.length < lines.length && (
+            <Text dimColor>
+              … +{lines.length - visible.length} lines (ctrl+o to expand)
+            </Text>
+          )}
+        </Box>
+      </Box>
+    )
   })
 
   on('session.end', ($, e, next) => {
