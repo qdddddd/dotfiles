@@ -40,11 +40,13 @@ function lineHash(number: number, value: string): string {
   for (let index = 0; index < input.length; index++) {
     hash = Math.imul(hash ^ input.charCodeAt(index), 0x01000193)
   }
-  return ((hash ^ (hash >>> 16)) & 0xfff).toString(16).padStart(3, '0')
+  // A letter and three digits: 26,000 values in fewer tokens than an equally strong hex hash.
+  const mixed = (hash ^ (hash >>> 16)) >>> 0
+  return String.fromCharCode(97 + (Math.floor(mixed / 1000) % 26)) + String(mixed % 1000).padStart(3, '0')
 }
 
 export function lineAnchor(number: number, value: string): string {
-  return `${number}#${lineHash(number, value)}`
+  return `${number}${lineHash(number, value)}`
 }
 
 export function parsePatch(patch: string, lines: readonly Line[], seen: ReadonlySet<number>): Operation[] {
@@ -63,12 +65,12 @@ export function parsePatch(patch: string, lines: readonly Line[], seen: Readonly
   const operations: Operation[] = []
   for (let index = 0; index < rows.length; index++) {
     const row = rows[index]!
-    const range = /^(PUT|CUT) (\d+)#([\da-fA-F]{3})\.=(\d+)#([\da-fA-F]{3})(:)?$/.exec(row)
-    const insertion = /^PUT ([<>])(\d+)#([\da-fA-F]{3}):$/.exec(row)
+    const range = /^(PUT|CUT) (\d+)([a-zA-Z]\d{3})\.=(\d+)([a-zA-Z]\d{3})(:)?$/.exec(row)
+    const insertion = /^PUT ([<>])(\d+)([a-zA-Z]\d{3}):$/.exec(row)
     const append = row === 'PUT >$:'
     const emptyHead = count === 0 && row === 'PUT <1:'
     if (!insertion && !append && !emptyHead && (!range || (range[1] === 'PUT') !== Boolean(range[6]))) {
-      throw new Error(`Invalid hashline operation on patch row ${index + 1}. Copy each N#hash anchor from the read output.`)
+      throw new Error(`Invalid hashline operation on patch row ${index + 1}. Copy each anchor (line number, letter, three digits) from the read output.`)
     }
     const first = append ? count : emptyHead ? 1 : Number(insertion?.[2] ?? range?.[2])
     const last = range ? Number(range[4]) : first

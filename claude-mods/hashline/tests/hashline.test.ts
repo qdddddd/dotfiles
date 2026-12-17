@@ -39,7 +39,7 @@ test('unseen interior lines cannot be edited even with valid anchors', async () 
 
 test('a copied hash with an off-by-one line number is rejected even for identical neighbors', async () => {
   const a = lineAnchor(1, 'same')
-  const wrong = a.replace(/^1#/, '2#')
+  const wrong = a.replace(/^1/, '2')
   const text = 'same\nsame\n'
   expect(() => patched(text, `PUT ${a}.=${wrong}:\n+x`)).toThrow(/anchor mismatch at line 2/)
   expect(() => patched(text, `PUT >${wrong}:\n+x`)).toThrow(/anchor mismatch at line 2/)
@@ -47,8 +47,8 @@ test('a copied hash with an off-by-one line number is rejected even for identica
 
 test('malformed rows and missing hashes are refused', async () => {
   const a = lineAnchor(1, 'a')
-  expect(() => patched('a\n', 'PUT 1.=1:\n+x')).toThrow(/Copy each N#hash/)
-  expect(() => patched('a\n', 'PUT <1:\n+x')).toThrow(/Copy each N#hash/)
+  expect(() => patched('a\n', 'PUT 1.=1:\n+x')).toThrow(/Copy each anchor/)
+  expect(() => patched('a\n', 'PUT <1:\n+x')).toThrow(/Copy each anchor/)
   expect(() => patched('a\n', `CUT ${a}.=${a}:`)).toThrow(/Invalid/)
   expect(() => patched('a\n', `PUT ${a}.=${a}:`)).toThrow(/one or more \+ lines/)
 })

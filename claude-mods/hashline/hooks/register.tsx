@@ -19,14 +19,14 @@ const EDIT = 'mcp__hashline__hashline_edit'
 const PATCH_PREVIEW_LINES = 12
 
 const READ_DESCRIPTION =
-  'Read a UTF-8 text file as `N#hash:text` lines under a `[path#TAG]` header. ' +
+  'Read a UTF-8 text file as `ANCHOR:text` (e.g. `12p345:text`) lines under a `[path#TAG]` header. ' +
   'offset is 1-based; limit defaults to 250 (max 2000).'
 
 const EDIT_DESCRIPTION =
   'Patch a file read by hashline_read, passing its TAG. Rows: `PUT A.=B:` replaces lines A to B, ' +
-  '`CUT A.=B` deletes them, `PUT <A:` or `PUT >A:` inserts before or after A; A and B are N#hash anchors copied exactly. ' +
+  '`CUT A.=B` deletes them, `PUT <A:` or `PUT >A:` inserts before or after A; A and B are anchors copied exactly. ' +
   'Each PUT is followed by body lines: + then the raw text (a bare + is a blank line). ' +
-  'If the read shows `2#abc:old`, `PUT 2#abc.=2#abc:\\n+new` replaces it. ' +
+  'If the read shows `2k401:old`, `PUT 2k401.=2k401:\\n+new` replaces it. ' +
   'Anchors refer to the read snapshot. preview=true returns a dry-run diff.'
 
 type Snapshot = { hash: string; lines: Line[]; value: string; bom: string }
