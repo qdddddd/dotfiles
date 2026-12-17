@@ -19,18 +19,15 @@ const EDIT = 'mcp__hashline__hashline_edit'
 const PATCH_PREVIEW_LINES = 12
 
 const READ_DESCRIPTION =
-  'Read a local UTF-8 text file as `N#hash:text` lines under a `[path#TAG]` snapshot header, ' +
-  `for ${EDIT}. Only lines shown by this tool for the current snapshot can be edited. ` +
-  'offset is 1-based (default 1); limit defaults to 250 lines (max 2000).'
+  'Read a UTF-8 text file as `N#hash:text` lines under a `[path#TAG]` header. ' +
+  'offset is 1-based; limit defaults to 250 (max 2000).'
 
 const EDIT_DESCRIPTION =
-  `Edit an existing file using the 16-hex snapshot tag and N#hash anchors from ${READ}. ` +
-  'Copy the anchors exactly. If the read shows `2#abc:old`, replace that line with `PUT 2#abc.=2#abc:\\n+new`. ' +
-  'Use `PUT N#hash.=M#hash:` to replace an inclusive range, `CUT N#hash.=M#hash` to delete one, ' +
-  'and `PUT <N#hash:` or `PUT >N#hash:` to insert before or after a line. ' +
-  '`PUT >$:` appends after the last displayed line only if it is the end of the file; `PUT <1:` inserts into an empty file. ' +
-  'Prefix PUT body lines with + (a bare + is a blank line). Do not include read prefixes in the body. ' +
-  'All anchors refer to the original snapshot. Set preview=true for a dry-run diff. A subsequent edit requires a fresh read.'
+  'Patch a file read by hashline_read, passing its TAG. Rows: `PUT A.=B:` replaces lines A to B, ' +
+  '`CUT A.=B` deletes them, `PUT <A:` or `PUT >A:` inserts before or after A; A and B are N#hash anchors copied exactly. ' +
+  'Each PUT is followed by body lines: + then the raw text (a bare + is a blank line). ' +
+  'If the read shows `2#abc:old`, `PUT 2#abc.=2#abc:\\n+new` replaces it. ' +
+  'Anchors refer to the read snapshot. preview=true returns a dry-run diff.'
 
 type Snapshot = { hash: string; lines: Line[]; value: string; bom: string }
 type Seen = { hash: string; lines: Set<number> }
@@ -97,12 +94,11 @@ export const register: Register = on => {
       inputSchema: {
         type: 'object',
         properties: {
-          path: { type: 'string', description: 'File path, absolute or relative to the working directory' },
-          offset: { type: 'integer', minimum: 1 },
-          limit: { type: 'integer', minimum: 1, maximum: 2000 },
+          path: { type: 'string' },
+          offset: { type: 'integer' },
+          limit: { type: 'integer' },
         },
         required: ['path'],
-        additionalProperties: false,
       },
     })
     await $.tool.register({
@@ -114,12 +110,11 @@ export const register: Register = on => {
         type: 'object',
         properties: {
           path: { type: 'string' },
-          tag: { type: 'string', pattern: '^[0-9a-fA-F]{16}$' },
-          patch: { type: 'string', minLength: 1, maxLength: 250_000 },
+          tag: { type: 'string' },
+          patch: { type: 'string' },
           preview: { type: 'boolean' },
         },
         required: ['path', 'tag', 'patch'],
-        additionalProperties: false,
       },
     })
     return next(e)
@@ -184,10 +179,14 @@ export const register: Register = on => {
       const tag = hash.slice(0, 16)
       const rows = [`[${input.path}#${tag}]`]
       const offset = input.offset ?? 1
+      const limit = input.limit ?? 250
+      // The schema stays bare to save prompt tokens, so range checks live here.
+      if (!Number.isInteger(offset) || offset < 1) throw new Error('offset must be an integer of at least 1.')
+      if (!Number.isInteger(limit) || limit < 1 || limit > 2000) throw new Error('limit must be an integer from 1 to 2000.')
       if (offset > Math.max(1, lines.length)) throw new Error(`Offset ${offset} exceeds ${lines.length} lines.`)
       let displayed = 0
       let index = offset - 1
-      for (; index < Math.min(lines.length, offset - 1 + (input.limit ?? 250)); index++) {
+      for (; index < Math.min(lines.length, offset - 1 + limit); index++) {
         const { value } = lines[index]!
         const row = `${lineAnchor(index + 1, value)}:${value}`
         const size = byteLength(row) + 1
