@@ -91,7 +91,7 @@ export const register: Register = on => {
     await $.tool.register({
       name: 'hashline_read',
       description: READ_DESCRIPTION,
-      isDeferred: false,
+      isDeferred: true,
       inputSchema: {
         type: 'object',
         properties: {
@@ -106,7 +106,7 @@ export const register: Register = on => {
     await $.tool.register({
       name: 'hashline_edit',
       description: EDIT_DESCRIPTION,
-      isDeferred: false,
+      isDeferred: true,
       inputSchema: {
         type: 'object',
         properties: {
