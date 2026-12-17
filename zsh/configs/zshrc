@@ -122,3 +122,7 @@ fi
 
 # opencode
 [ -d "$HOME/.opencode/bin" ] && export PATH="$HOME/.opencode/bin:$PATH"
+
+
+# Added by Antigravity CLI installer
+export PATH="/Users/qdu/.local/bin:$PATH"

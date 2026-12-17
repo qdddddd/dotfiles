@@ -151,5 +151,6 @@ slurm/
 .repo-memory.json
 .claude/
 .codex/
+.worktrees/
 
 **/.claude/settings.local.json

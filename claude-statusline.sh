@@ -120,7 +120,10 @@ fi
 # "opus-5.5 ctx:24% 2h30m:37% 3d3h:12% fbl:51%": the model and each key gray,
 # each value green below 50%, yellow from 50%, red from 80%.
 
-model=$(echo "$input" | jq -r '.model.display_name // .model.id // ""')
+# Strip routing labels before removing any context marker from the model name.
+model=$(echo "$input" | jq -r '
+  (.model.display_name // .model.id // "") | sub("([[:space:]]+[.·][[:space:]]+|-[.·]-).*"; "")
+')
 model="${model% (*context)}"
 model="${model%\[*\]}"
 model="${model// /-}"
